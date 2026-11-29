@@ -11,7 +11,7 @@ const { num, title, mobileTitle, right, rightHref, color, shape = "square" } = A
   <span class={`sq r ${shape}`} aria-hidden="true"></span>
   <div class="row">
     {num && <span class="muted">{num}</span>}
-    {title && <span class="title">{title}</span>}
+    {title && <h2 class="title">{title}</h2>}
     {mobileTitle && <span class="title mobile-only">{mobileTitle}</span>}
     {right && (rightHref ? <a class="right" href={rightHref}>{right}</a> : <span class="right muted">{right}</span>)}
   </div>
@@ -52,7 +52,8 @@ const { num, title, mobileTitle, right, rightHref, color, shape = "square" } = A
     font-size: 14px;
   }
   .muted { color: var(--muted); }
-  .title { font-weight: 600; }
+  /* a real heading for screen readers/search, styled like the rest of the bar row */
+  .title { margin: 0; font-size: inherit; line-height: inherit; letter-spacing: normal; font-weight: 600; }
   .mobile-only { display: none; }
   @media (max-width: 899px) { .mobile-only { display: inline; } }
   .right { margin-left: auto; text-decoration: none; }

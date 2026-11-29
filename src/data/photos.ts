@@ -15,17 +15,17 @@ export type Photo = { src: ImageMetadata; alt: string; focus?: string; caption?:
 
 export const photos: Record<string, Photo> = {
   surfer: { src: img("01-dsc06801-2.jpg"), alt: "Black and white photo of a surfer paddling through whitewater", focus: "28% 40%", caption: "Huntington Beach, California" },
-  sunsetSwimmer: { src: img("02-dsc07396.jpg"), alt: "A swimmer silhouetted in golden sunset light on the water", focus: "50% 50%" },
+  sunsetSwimmer: { src: img("02-dsc07396.jpg"), alt: "A swimmer silhouetted in golden sunset light on the water", focus: "50% 50%", caption: "Sandy's Beach, O'ahu" },
   smoothie: { src: img("03-hero.jpeg"), alt: "Overhead shot of an açaí bowl with a coconut snowman on top", caption: "Shoot for Sambazon Açaí" },
-  volley: { src: img("04-dsc04649.jpg"), alt: "Volley spiked seltzer multipack and cans on an orange background", focus: "21% 50%" },
-  lacrosse: { src: img("05-dsc02454.jpg"), alt: "Lacrosse player in a number 13 helmet against a clear blue sky", focus: "16% 50%" },
-  emeraldSky: { src: img("06-image-1085.jpeg"), alt: "Emerald Sky chocolate cookie box on draped lavender satin", focus: "50% 50%" },
-  loneSwimmer: { src: img("07-dsc07356.jpg"), alt: "A lone swimmer standing in the ocean at dusk", focus: "50% 50%", caption: "Sandy's Beach, Oahu" },
-  agave: { src: img("08-dsc06355.jpeg"), alt: "Green product pouch tucked between agave leaves", focus: "48% 50%" },
+  volley: { src: img("04-dsc04649.jpg"), alt: "Volley spiked seltzer multipack and cans on an orange background", focus: "21% 50%", caption: "Shoot for Volley" },
+  lacrosse: { src: img("05-dsc02454.jpg"), alt: "Lacrosse player in a number 13 helmet against a clear blue sky", focus: "16% 50%", caption: "Shoot for LMU Lacrosse" },
+  emeraldSky: { src: img("06-image-1085.jpeg"), alt: "Emerald Sky chocolate cookie box on draped lavender satin", focus: "50% 50%", caption: "Shoot for Emerald Sky" },
+  loneSwimmer: { src: img("07-dsc07356.jpg"), alt: "A lone swimmer standing in the ocean at dusk", focus: "50% 50%", caption: "Sandy's Beach, O'ahu" },
+  agave: { src: img("08-dsc06355.jpeg"), alt: "Green product pouch tucked between agave leaves", focus: "48% 50%", caption: "Shoot for Emerald Sky" },
   deer: { src: img("09-dsc07816.jpg"), alt: "Black and white close-up of a young deer in profile", focus: "80% 50%", caption: "Nara, Japan" },
-  yerbaMate: { src: img("10-image-1087.jpeg"), alt: "Yerba mate can with fresh mint in the foreground" },
+  yerbaMate: { src: img("10-image-1087.jpeg"), alt: "Yerba mate can with fresh mint in the foreground", caption: "Shoot for Yerba Mate" },
   taxi: { src: img("12-dsc08238.jpg"), alt: "Black and white photo of a taxi turning past a crosswalk, motion-blurred pedestrians around it", focus: "45% 50%", caption: "Fukuoka, Japan" },
-  roof: { src: img("11-dsc07850.jpg"), alt: "Black and white detail of a temple roof edge against a pale sky" },
+  roof: { src: img("11-dsc07850.jpg"), alt: "Black and white detail of a temple roof edge against a pale sky", caption: "Okayama, Japan" },
 };
 
 // /photography: everything, in this order

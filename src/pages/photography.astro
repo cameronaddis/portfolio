@@ -12,8 +12,9 @@ import { allPhotos } from "../data/photos";
       <p class="label">Placeholder line about the photos: where, what with, why.</p>
     </div>
     <Bar title="All photos" right={`${allPhotos.length} photos`} />
-    <div class="masonry">
+    <div class="masonry caps-hover">
       {allPhotos.map((p, i) => (
+        <figure class="shot cap-host">
         <Image
           src={p.src}
           alt={p.alt}
@@ -22,6 +23,8 @@ import { allPhotos } from "../data/photos";
           sizes="(max-width: 699px) 100vw, (max-width: 1099px) 50vw, 33vw"
           loading={i < 3 ? "eager" : "lazy"}
         />
+        {p.caption && <figcaption class="glass cap">{p.caption}</figcaption>}
+        </figure>
       ))}
     </div>
   </section>
@@ -31,6 +34,7 @@ import { allPhotos } from "../data/photos";
   .top { display: grid; gap: 12px; padding: calc(var(--nav-top) + var(--nav-h) + 12vh) 16px 48px; }
   h1 { font-size: clamp(34px, 4.6vw, 72px); font-weight: 400; letter-spacing: -0.025em; line-height: 1.05; }
   .masonry { columns: 3 280px; column-gap: 16px; padding: 32px 16px 96px; }
-  .masonry img { border-radius: var(--radius); display: block; width: 100%; height: auto; break-inside: avoid; margin-bottom: 16px; background: var(--panel); }
+  .shot { margin: 0 0 16px; break-inside: avoid; overflow: hidden; border-radius: var(--radius); }
+  .masonry img { display: block; width: 100%; height: auto; background: var(--panel); }
   @media (max-width: 899px) { .top, .masonry { padding-inline: 12px; } }
 </style>

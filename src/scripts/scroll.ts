@@ -92,7 +92,7 @@ const reveal = matchMedia("(prefers-reduced-motion: reduce)").matches
     );
 if (reveal) {
   document
-    .querySelectorAll<HTMLElement>(".media .fig, .shot, .portrait, .masonry img")
+    .querySelectorAll<HTMLElement>(".media .fig, .shot")
     .forEach((el) => {
       el.classList.add("reveal");
       reveal.observe(el);

@@ -51,11 +51,11 @@ const captionStyle = "hover";
 </section>
 
 <script>
-  // Looping clips: only play while on screen, and not at all for reduced motion.
+  // Looping clips download nothing until they're about to scroll into view (preload="none",
+  // no autoplay attribute), then play while on screen. Reduced motion: poster frame only.
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const loops = [...document.querySelectorAll<HTMLVideoElement>("video.loop")];
-  if (reduce) loops.forEach((v) => { v.removeAttribute("autoplay"); v.pause(); });
-  else {
+  if (!reduce) {
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
         const v = e.target as HTMLVideoElement;

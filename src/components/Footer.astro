@@ -36,6 +36,7 @@ import Bar from "./Bar.astro";
   </div>
   <!-- generative footer from /footer-grid; click to regenerate -->
   <breathing-grid height="28vh"></breathing-grid>
+  <p class="signoff">© {new Date().getFullYear()} Cameron Addis</p>
 </footer>
 
 <script is:inline src="/breathing-grid.js"></script>
@@ -107,4 +108,6 @@ import Bar from "./Bar.astro";
   .copy.done .tick { opacity: 1; transform: none; }
   @media (prefers-reduced-motion: reduce) { .link, .arrow, .ico *, .ico .sheets { transition: none; } }
   breathing-grid { display: block; } /* sits between the two margin lines */
+  .signoff { padding: 20px 16px 28px; font-size: 13px; color: var(--muted); }
+  @media (max-width: 759px) { .signoff { padding-inline: 12px; padding-bottom: 96px; } /* clear the phone nav dock */ }
 </style>
