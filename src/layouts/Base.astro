@@ -1,0 +1,119 @@
+---
+import "../styles/global.css";
+import Nav from "../components/Nav.astro";
+import Footer from "../components/Footer.astro";
+
+const {
+  title = "Cameron Addis",
+  description = "Cam is an NYC-based multidisciplinary designer adept in brand, web, and motion design.",
+  active = "",
+} = Astro.props;
+// Absolute URLs for link previews (Slack, iMessage, LinkedIn...). Uses `site` from astro.config.
+const ogImage = new URL("/og.jpg", Astro.site).href;
+const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
+// Analytics: GoatCounter (free, no cookies). Set PUBLIC_GOATCOUNTER_CODE in .env
+// (or in Netlify's environment variables) and it's added to production builds only.
+const goatcounter = import.meta.env.PUBLIC_GOATCOUNTER_CODE;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={pageUrl} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Cameron Addis" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Three Mailchimp emails designed by Cameron Addis, shown on phones" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="color-scheme" content="dark light" />
+    <!-- apply a saved light/dark choice before anything paints (no flash) -->
+    <script is:inline>
+      try {
+        // dark by default; a light/dark choice made with the toggle is remembered
+        const t = localStorage.getItem("theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    {import.meta.env.PROD && goatcounter && (
+      <script is:inline data-goatcounter={`https://${goatcounter}.goatcounter.com/count`} async src="https://gc.zgo.at/count.js"></script>
+    )}
+  </head>
+  <body>
+    <!-- the two margin lines, top to bottom of the window, over everything but the section bars and nav -->
+    <div class="vlines" aria-hidden="true"></div>
+    <!-- solid strip behind the nav: hides anything scrolling up past the pinned bars -->
+    <div class="top-band" aria-hidden="true"></div>
+    <Nav active={active} />
+    <main>
+      <slot />
+      <Footer />
+    </main>
+    <script>
+      import "../scripts/scroll.ts";
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  /* everything after the pinned hero slides over it (later in the page = painted on top) */
+  main > :not(.hero) { position: relative; background-color: var(--bg); }
+  main > .hero { z-index: 0; }
+  [data-nav] { scroll-margin-top: var(--bar-top); }
+
+  /* Hand-off between section bars: each section overlaps the next one by the
+     height of a bar, so the current bar stays pinned until the next bar has
+     slid up over it (instead of being pushed out of the way). The spacer
+     keeps the visible spacing the same; it has to be content, not padding,
+     because sticky elements stop at their section's content edge. */
+  main section:has(> [data-bar]) {
+    --bar-total: calc(var(--bar-h) + 1px);
+    margin-bottom: calc(-1 * var(--bar-total));
+  }
+  main section:has(> [data-bar])::after {
+    content: "";
+    display: block;
+    height: var(--bar-total);
+  }
+  /* Pure CSS (no scroll script), so it can't lag a frame behind on a fast
+     scroll. It sits above the section bars (30) and stops just above where a
+     pinned bar's squares begin, so outgoing bars and content vanish under it. */
+  .top-band {
+    position: fixed;
+    inset: 0 0 auto;
+    height: calc(var(--bar-top) - 4px);
+    z-index: 35;
+    pointer-events: none;
+    background-color: var(--bg);
+    background-image: var(--lines);
+    background-size: 1px 100%;
+    background-position: var(--m) 0, calc(100% - var(--m)) 0;
+    background-repeat: no-repeat;
+  }
+  .vlines {
+    position: fixed;
+    inset: 0;
+    z-index: 25; /* above content, below section bars (30) so squares stay on top */
+    pointer-events: none;
+    background-image: var(--lines);
+    background-size: 1px 100%;
+    background-position: var(--m) 0, calc(100% - var(--m)) 0;
+    background-repeat: no-repeat;
+  }
+</style>

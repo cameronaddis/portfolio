@@ -1,0 +1,213 @@
+---
+// One piece of work in a company section: image, looping clip, YouTube (loads on click),
+// a site shown in a browser frame, or a placeholder. Caption is a glass chip on hover.
+import { Image } from "astro:assets";
+import type { Media } from "../data/media";
+type Single = Exclude<Media, { kind: "pair" }>;
+interface Props { m: Single; loading: "eager" | "lazy"; sizes: string }
+const { m, loading, sizes } = Astro.props;
+const ratioLabel = (r: string) => r.replace("/", ":");
+---
+
+<figure class={`fig cap-host${m.kind === "site" ? " fig-site" : ""}`}>
+  {m.kind === "image" && (
+    <Image class="item" src={m.src} alt={m.alt} widths={[640, 960, 1400, 2000]} sizes={sizes} loading={loading} />
+  )}
+  {m.kind === "video" && (
+    <video
+      class="item loop"
+      src={m.src}
+      poster={m.poster}
+      width={m.width}
+      height={m.height}
+      aria-label={m.alt}
+      muted
+      loop
+      playsinline
+      autoplay
+      preload="metadata"
+    />
+  )}
+  {m.kind === "youtube" && (
+    <button class="item video" type="button" data-yt={m.id} aria-label={`Play video: ${m.title}`}>
+      <Image src={m.thumb} alt="" widths={[640, 1280]} sizes={sizes} loading="lazy" />
+      <span class="play glass" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" /></svg></span>
+    </button>
+  )}
+  {m.kind === "site" && (
+    <a class="item site" href={m.href} target="_blank" rel="noopener" aria-label={`${m.alt} (opens ${m.url} in a new tab)`}>
+      <span class="chrome" aria-hidden="true">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span class="url">{m.url}</span>
+        <svg class="out" viewBox="0 0 16 16"><path d="M5 11 11 5M6 5h5v5" /></svg>
+      </span>
+      <span class="viewport">
+        <!-- the top of the page sits underneath; the scrolling copy fades out over it to loop -->
+        <Image class="base" src={m.src} alt="" widths={[720, 1080, 1440]} sizes={sizes} loading={loading} />
+        <Image class="pan" src={m.src} alt="" widths={[720, 1080, 1440]} sizes={sizes} loading={loading} />
+      </span>
+      <span class="cursor-pill glass" aria-hidden="true">Click to view</span>
+    </a>
+  )}
+  {m.kind === "placeholder" && (
+    <div class="ph" style={`aspect-ratio:${m.ratio}`} data-label={`Image · ${ratioLabel(m.ratio)}`} />
+  )}
+  {m.caption && <figcaption class="glass cap">{m.caption}</figcaption>}
+</figure>
+
+<script>
+  // "Click to view" pill: eases after the cursor, sitting just below-right of it
+  document.querySelectorAll<HTMLElement>(".site").forEach((site) => {
+    const pill = site.querySelector<HTMLElement>(".cursor-pill");
+    if (!pill || !matchMedia("(hover: hover)").matches) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let tx = 0, ty = 0, x = 0, y = 0, raf = 0;
+    const tick = () => {
+      x += (tx - x) * (reduce ? 1 : 0.25);
+      y += (ty - y) * (reduce ? 1 : 0.25);
+      pill.style.setProperty("--px", `${x}px`);
+      pill.style.setProperty("--py", `${y}px`);
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.3 ? requestAnimationFrame(tick) : 0;
+    };
+    site.addEventListener("pointermove", (e) => {
+      const r = site.getBoundingClientRect();
+      // keep the pill inside the frame near the right/bottom edges
+      tx = Math.min(e.clientX - r.left + 14, r.width - pill.offsetWidth - 8);
+      ty = Math.min(e.clientY - r.top + 16, r.height - pill.offsetHeight - 8);
+      if (!site.classList.contains("is-hover")) { x = tx; y = ty; site.classList.add("is-hover"); }
+      if (!raf) raf = requestAnimationFrame(tick);
+    });
+    site.addEventListener("pointerleave", () => site.classList.remove("is-hover"));
+  });
+</script>
+
+<style>
+  /* captions (.cap) are styled globally so photos elsewhere can share them */
+  .fig { position: relative; margin: 0; overflow: hidden; border-radius: var(--radius); }
+
+  .video {
+    position: relative;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+  }
+  .video :global(img) { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+  .video:hover :global(img) { transform: scale(1.02); }
+  .play {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .video:hover .play { transform: scale(1.08); }
+  .play svg { width: 24px; height: 24px; margin-left: 3px; fill: currentColor; }
+  .play.glass { position: absolute; }
+
+  /* site in a browser frame: fills the height of its row (next to the portrait video),
+     and the page capture scrolls down at a steady pace, then crossfades back to the top */
+  .fig-site { display: flex; }
+  .fig-site .site {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    color: inherit;
+    text-decoration: none;
+    background: #0d0b14;
+    box-shadow: inset 0 0 0 1px var(--hairline);
+    overflow: hidden;
+  }
+  .chrome {
+    box-sizing: border-box;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 34px;
+    padding: 0 10px;
+    background: #17141f;
+    border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  }
+  .dots { display: flex; gap: 5px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgb(255 255 255 / 0.18); }
+  .url {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.06);
+    font-size: 11.5px;
+    color: rgb(255 255 255 / 0.72);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .out { width: 14px; height: 14px; fill: none; stroke: rgb(255 255 255 / 0.6); stroke-width: 1.5; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+  .site:hover .out { transform: translate(1px, -1px); stroke: #fff; }
+  .viewport { position: relative; display: block; flex: 1; min-height: 0; overflow: hidden; }
+  .viewport :global(img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 0%;
+  }
+  .viewport :global(img.pan) { animation: pan 16s linear 1s infinite; }
+  /* linear scroll to the bottom, then the scrolling copy fades away to reveal the top
+     underneath; when it restarts it's already at the top, so the loop is seamless */
+  @keyframes pan {
+    0% { object-position: 50% 0%; opacity: 1; }
+    86% { object-position: 50% 100%; opacity: 1; }
+    100% { object-position: 50% 100%; opacity: 0; }
+  }
+
+  /* "Click to view" pill that follows the cursor over the frame (mouse only) */
+  .cursor-pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    scale: 0.85;
+    transform: translate(var(--px, 0px), var(--py, 0px));
+    transition: opacity 0.25s ease, scale 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cursor-pill.glass {
+    position: absolute;
+    color: #fff;
+    background:
+      radial-gradient(120% 140% at 15% 0%, rgb(255 255 255 / 0.22), transparent 60%),
+      rgb(255 255 255 / 0.16);
+    backdrop-filter: blur(40px) saturate(1.8) brightness(0.9);
+    -webkit-backdrop-filter: blur(40px) saturate(1.8) brightness(0.9);
+    box-shadow:
+      inset 0 1px 1px rgb(255 255 255 / 0.45),
+      inset 0 -1px 1px rgb(0 0 0 / 0.2),
+      inset 0 0 12px rgb(255 255 255 / 0.12),
+      0 8px 24px -8px rgb(0 0 0 / 0.5);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  }
+  .site.is-hover .cursor-pill { opacity: 1; scale: 1; }
+  @media (hover: none) { .cursor-pill { display: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .viewport :global(img.pan) { animation: none; }
+    .cursor-pill { transition: none; }
+  }
+  /* stacked on phones: give it its own height */
+  @media (max-width: 759px) { .site { aspect-ratio: 4 / 5; } }
+</style>

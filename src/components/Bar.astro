@@ -1,0 +1,78 @@
+---
+// Sticky bar at the top of every section: a full-width line with a square
+// where it crosses each margin line, then a small label row underneath.
+// The squares fill with `color` once the section scrolls in.
+interface Props { num?: string; title?: string; mobileTitle?: string; right?: string; rightHref?: string; color?: string; shape?: "square" | "circle" }
+const { num, title, mobileTitle, right, rightHref, color, shape = "square" } = Astro.props;
+---
+
+<div class="bar" data-bar style={color ? `--c:${color}` : undefined}>
+  <span class={`sq l ${shape}`} aria-hidden="true"></span>
+  <span class={`sq r ${shape}`} aria-hidden="true"></span>
+  <div class="row">
+    {num && <span class="muted">{num}</span>}
+    {title && <span class="title">{title}</span>}
+    {mobileTitle && <span class="title mobile-only">{mobileTitle}</span>}
+    {right && (rightHref ? <a class="right" href={rightHref}>{right}</a> : <span class="right muted">{right}</span>)}
+  </div>
+</div>
+
+<style>
+  .bar {
+    position: sticky;
+    top: var(--bar-top);
+    z-index: 30;
+    margin-inline: calc(-1 * var(--m)); /* full bleed so the line crosses the margin lines */
+    padding-inline: var(--m);
+    border-top: 1px solid var(--rule);
+    background-color: var(--bg);
+    background-image: var(--lines);
+    background-size: 1px 100%;
+    background-position: var(--m) 0, calc(100% - var(--m)) 0;
+    background-repeat: no-repeat;
+  }
+  /* thin cover just above the line (where the squares poke up). The fixed strip
+     behind the nav stops above the squares, so without this the outgoing bar
+     could peek through that sliver during a hand-off. Squares sit on top of it. */
+  .bar::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 1px);
+    height: 6px;
+    background: inherit;
+  }
+  .row {
+    height: var(--bar-h);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding-inline: 16px;
+    font-size: 14px;
+  }
+  .muted { color: var(--muted); }
+  .title { font-weight: 600; }
+  .mobile-only { display: none; }
+  @media (max-width: 899px) { .mobile-only { display: inline; } }
+  .right { margin-left: auto; text-decoration: none; }
+  a.right:hover { text-decoration: underline; }
+  @media (max-width: 899px) { .row { padding-inline: 12px; } }
+
+  /* squares sit on top of everything, centred on the line/margin crossings */
+  .sq {
+    position: absolute;
+    top: -4px;
+    z-index: 2;
+    width: 7px;
+    height: 7px;
+    border: 1px solid var(--sq-stroke);
+    background: var(--bg);
+    transition: background-color 0.4s ease;
+  }
+  .sq.circle { border-radius: 50%; }
+  .sq.l { left: calc(var(--m) - 3px); }
+  .sq.r { right: calc(var(--m) - 3px); }
+  .bar.on .sq { background: var(--c, var(--bg)); }
+  @media (prefers-reduced-motion: reduce) { .sq { transition: none; } }
+</style>

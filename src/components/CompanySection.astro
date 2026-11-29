@@ -1,0 +1,160 @@
+---
+import type { Company } from "../data/companies";
+import Bar from "./Bar.astro";
+import MediaItem from "./MediaItem.astro";
+import { media } from "../data/media";
+interface Props { company: Company; index: number }
+const { company: c, index } = Astro.props;
+const num = String(index + 1).padStart(2, "0");
+const items = media[c.id] ?? [];
+const sizes = "(max-width: 899px) 100vw, 55vw";
+const pairSizes = "(max-width: 899px) 100vw, 28vw";
+// Captions: a glass chip that appears when you hover an image (always shown on touch screens)
+const captionStyle = "hover";
+---
+
+<section class="company wrap" id={c.id} data-nav={c.id} style={`--c:${c.color};--c-strong:${c.strong};--glass-tint:${c.color}`}>
+  <!-- no title here: the big company name below already says it -->
+  <!-- on phones the big name scrolls away, so the bar carries it until the next section -->
+  <Bar num={num} right={c.dates} color={c.color} mobileTitle={c.name} />
+
+  <div class="body">
+    <!-- company info stays put while the images on the right scroll past -->
+    <div class="info">
+      <h2>{c.name}</h2>
+      {c.summary && <p class="summary">{c.summary}</p>}
+      <dl>
+        <div><dt>Role</dt><dd>{c.role}</dd></div>
+        <div><dt>Deliverables</dt><dd>{c.deliverables.map((d) => <span>{d}</span>)}</dd></div>
+        <div><dt>Tooling</dt><dd>{c.tooling.join(", ")}</dd></div>
+        {c.website && <div><dt>Website</dt><dd><a href={c.website.href} target="_blank" rel="noopener">{c.website.label}</a></dd></div>}
+      </dl>
+      {c.highlights.length > 0 && (
+        <ul class="highlights" aria-label="Highlights">
+          {c.highlights.map((h) => (
+            <li><span class="stat">{h.stat}</span><span class="what">{h.text}</span></li>
+          ))}
+        </ul>
+      )}
+    </div>
+    <div class={`media caps-${captionStyle}`}>
+      {items.map((m, i) => {
+        const loading = index === 0 && i < 2 ? "eager" : "lazy";
+        return (
+          m.kind === "pair"
+            ? <div class="pair">{m.items.map((p) => <MediaItem m={p} loading={loading} sizes={pairSizes} />)}</div>
+            : <MediaItem m={m} loading={loading} sizes={sizes} />
+        );
+      })}
+    </div>
+  </div>
+</section>
+
+<script>
+  // Looping clips: only play while on screen, and not at all for reduced motion.
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const loops = [...document.querySelectorAll<HTMLVideoElement>("video.loop")];
+  if (reduce) loops.forEach((v) => { v.removeAttribute("autoplay"); v.pause(); });
+  else {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const v = e.target as HTMLVideoElement;
+        if (e.isIntersecting) v.play().catch(() => {});
+        else v.pause();
+      }
+    }, { rootMargin: "200px" });
+    loops.forEach((v) => io.observe(v));
+  }
+
+  // YouTube loads only when someone presses play (keeps the page light).
+  document.querySelectorAll<HTMLButtonElement>("[data-yt]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const frame = document.createElement("iframe");
+      frame.src = `https://www.youtube-nocookie.com/embed/${btn.dataset.yt}?autoplay=1&rel=0`;
+      frame.title = btn.getAttribute("aria-label")?.replace("Play video: ", "") ?? "Video";
+      frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      frame.allowFullscreen = true;
+      frame.className = "item video-frame";
+      btn.closest("figure")?.querySelector("figcaption")?.remove(); // don't cover the player controls
+      btn.replaceWith(frame);
+    });
+  });
+</script>
+
+<style>
+  .company { position: relative; background-color: var(--bg); }
+
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 64px;
+    padding: 40px 16px 96px;
+  }
+  .info {
+    position: sticky;
+    top: var(--info-top);
+    align-self: start;
+    display: grid;
+    gap: 20px;
+    max-width: 600px;
+  }
+  .media { display: grid; gap: 28px; align-content: start; }
+  .media :global(.item) { display: block; width: 100%; height: auto; background: var(--panel); border-radius: var(--radius); }
+  .media :global(.video-frame) { aspect-ratio: 16 / 9; border: 0; }
+  /* two items side by side; both take the height of the taller one (the portrait video) */
+  .pair { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 16px; }
+  @media (max-width: 759px) { .pair { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+
+  h2 { font-size: clamp(40px, 4.4vw, 72px); line-height: 1; font-weight: 500; letter-spacing: -0.03em; }
+  .summary { font-size: 18px; line-height: 1.45; }
+  dl { margin: 12px 0 0; border-top: 1px solid var(--rule); }
+  dl div { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  dt { color: var(--muted); }
+  dd { margin: 0; display: grid; }
+  dd a { text-underline-offset: 3px; }
+
+  /* results, two per row so the pinned column stays short */
+  .highlights {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 24px;
+  }
+  .highlights li { display: grid; gap: 4px; align-content: start; }
+  /* bold number with a slow shimmer in the section's colour */
+  .stat {
+    --shine: var(--c-strong);
+    justify-self: start;
+    font-size: 28px;
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    background: linear-gradient(105deg, var(--ink) 0%, var(--ink) 38%, var(--shine) 50%, var(--ink) 62%, var(--ink) 100%);
+    background-size: 300% 100%;
+    background-position: 100% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 4.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  }
+  /* stagger so the numbers don't all flash at once */
+  .highlights li:nth-child(2) .stat { animation-delay: 0.35s; }
+  .highlights li:nth-child(3) .stat { animation-delay: 0.7s; }
+  .highlights li:nth-child(4) .stat { animation-delay: 1.05s; }
+  @keyframes shimmer {
+    0%, 35% { background-position: 100% 0; }
+    85%, 100% { background-position: 0% 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stat { animation: none; background: none; -webkit-text-fill-color: currentColor; }
+  }
+  .what { font-size: 13px; line-height: 1.4; color: var(--muted); }
+
+  @media (max-width: 899px) {
+    .body { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 28px 12px 80px; }
+    .info { position: static; }
+  }
+</style>

@@ -1,0 +1,19 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # match local (Astro 7 needs Node 22.23+)
+  NODE_VERSION = "24"
+
+# Astro's built files have a content hash in the name, so they can be cached forever
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# clips and posters: cache for a week (rename the file when you replace one)
+[[headers]]
+  for = "/work/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

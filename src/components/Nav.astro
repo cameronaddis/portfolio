@@ -1,0 +1,318 @@
+---
+// Top-right pill: one colored mark per section. Clicking scrolls there.
+// The section you're in slides open to show its name (a soft background
+// glides to it); hovering any other mark shows its name in a small tooltip,
+// so nothing in the pill moves under the cursor.
+// Phones (no hover): the marks are replaced by a bottom dock that names the current
+// section; tapping it opens a glass sheet listing every section to jump to.
+import { navItems } from "../data/sections";
+const { active = "" } = Astro.props;
+const activeItem = navItems.find((n) => n.id === active);
+---
+
+<header class="nav-wrap">
+  <a class="name" href="/">Cameron Addis</a>
+  <nav class="pill" aria-label="Sections">
+    <span class="indicator glass" aria-hidden="true"></span>
+    {navItems.map((n) => (
+      <a
+        href={`/#${n.id}`}
+        data-nav={n.id}
+        data-tip={n.label}
+        class={n.id === active ? "is-active" : undefined}
+        style={`--c:${n.color}`}
+        aria-label={n.label}
+      >
+        <span class="mark" aria-hidden="true"></span>
+        <span class="label" aria-hidden="true">{n.label}</span>
+      </a>
+    ))}
+  </nav>
+  <!-- phones: dock + section sheet -->
+  <div class="mnav" data-mnav>
+    <div class="sheet glass" id="mnav-sheet" data-sheet>
+      <p class="sheet-label">Jump to</p>
+      <ul>
+        {navItems.map((n, i) => (
+          <li>
+            <a href={`/#${n.id}`} data-nav-m={n.id} style={`--c:${n.color}`} class={n.id === active ? "is-active" : undefined}>
+              <span class="mark" aria-hidden="true"></span>
+              <span class="num">{String(i + 1).padStart(2, "0")}</span>
+              <span class="nm">{n.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+    <button class="dock glass" type="button" aria-expanded="false" aria-controls="mnav-sheet" data-dock>
+      <span class="mark" data-dock-mark aria-hidden="true" style={activeItem ? `--c:${activeItem.color}` : undefined}></span>
+      <span class="dock-label" data-dock-label>{activeItem?.label ?? "Sections"}</span>
+      <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 7.5 6 4.5l3 3" /></svg>
+    </button>
+  </div>
+  <!-- light / dark toggle; the site starts in dark mode and remembers a switch -->
+  <button class="theme" type="button" aria-label="Switch to dark mode" data-theme-toggle>
+    <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1Z" /></svg>
+    <svg class="sun" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="3" />
+      <path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3" />
+    </svg>
+  </button>
+</header>
+
+<script>
+  const btn = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+  const root = document.documentElement;
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  const current = () => root.dataset.theme ?? (system.matches ? "dark" : "light");
+  const label = () => btn?.setAttribute("aria-label", current() === "dark" ? "Switch to light mode" : "Switch to dark mode");
+  btn?.addEventListener("click", () => {
+    const next = current() === "dark" ? "light" : "dark";
+    root.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch {}
+    label();
+  });
+  system.addEventListener("change", label);
+  label();
+
+  // ---------- phone dock: tap to open the section list ----------
+  const mnav = document.querySelector<HTMLElement>("[data-mnav]");
+  const dock = mnav?.querySelector<HTMLButtonElement>("[data-dock]");
+  let openedAt = 0;
+  const setOpen = (open: boolean) => {
+    mnav?.classList.toggle("open", open);
+    dock?.setAttribute("aria-expanded", String(open));
+    openedAt = scrollY;
+  };
+  dock?.addEventListener("click", (e) => { e.stopPropagation(); setOpen(!mnav!.classList.contains("open")); });
+  mnav?.querySelectorAll("[data-nav-m]").forEach((a) => a.addEventListener("click", () => setOpen(false)));
+  document.addEventListener("click", (e) => { if (mnav && !mnav.contains(e.target as Node)) setOpen(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+  // close once the page has really scrolled (ignores tiny jitters right after a tap)
+  addEventListener("scroll", () => { if (mnav?.classList.contains("open") && Math.abs(scrollY - openedAt) > 40) setOpen(false); }, { passive: true });
+</script>
+
+<style>
+  .nav-wrap {
+    position: fixed;
+    top: var(--nav-top);
+    left: var(--m);
+    right: var(--m);
+    z-index: 50;
+    height: var(--nav-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: 16px 8px;
+    pointer-events: none;
+  }
+  .name {
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    pointer-events: auto;
+  }
+
+  .theme {
+    margin-left: 14px;
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: color 0.2s, background-color 0.2s;
+  }
+  .theme:hover { color: var(--ink); background: var(--surface); }
+  .theme svg { grid-area: 1 / 1; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; transition: opacity 0.25s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+  .theme .moon { fill: currentColor; stroke: none; }
+  /* show the moon in light mode (go dark), the sun in dark mode (go light) */
+  .theme .sun { opacity: 0; transform: rotate(-45deg) scale(0.6); }
+  :global(:root[data-theme="dark"]) .theme .moon { opacity: 0; transform: rotate(45deg) scale(0.6); }
+  :global(:root[data-theme="dark"]) .theme .sun { opacity: 1; transform: none; }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) .theme .moon { opacity: 0; transform: rotate(45deg) scale(0.6); }
+    :global(:root:not([data-theme="light"])) .theme .sun { opacity: 1; transform: none; }
+  }
+
+  .pill {
+    margin-left: auto;
+    --pad: 5px;
+    --pad-x: 0px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur: 0.5s;
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: var(--nav-h);
+    padding: var(--pad) var(--pad-x);
+    pointer-events: auto;
+    /* no container: just the marks. The active one gets a small chip. */
+  }
+
+  /* soft background that glides to the active item */
+  .indicator {
+    position: absolute;
+    top: var(--pad);
+    bottom: var(--pad);
+    left: 0;
+    width: 0;
+    border-radius: 999px;
+    opacity: 0;
+    transition:
+      transform var(--dur) var(--ease),
+      width var(--dur) var(--ease),
+      opacity 0.3s ease,
+      --glass-tint var(--dur) var(--ease);
+    /* faint wash of the active section's colour under the glass */
+    background:
+      radial-gradient(120% 140% at 15% 0%, var(--glass-sheen), transparent 55%),
+      color-mix(in srgb, var(--glass-tint) 10%, var(--glass-bg));
+  }
+  .pill.has-active .indicator { opacity: 1; }
+  .indicator.glass { position: absolute; }
+  .pill a.is-active { color: var(--glass-ink); }
+
+  .pill a {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding-inline: 11px;
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: 13px;
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  .mark {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border: 1px solid var(--sq-stroke);
+    background: var(--c);
+    transition: transform 0.25s var(--ease);
+  }
+  .pill a:hover .mark { transform: scale(1.25); }
+
+  /* width is set exactly by scroll.ts so the indicator and the label move in sync */
+  .label {
+    width: 0;
+    margin-left: 0;
+    opacity: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    transition:
+      width var(--dur) var(--ease),
+      margin-left var(--dur) var(--ease),
+      opacity 0.3s ease;
+  }
+  .pill a.is-active .label { opacity: 1; transition-delay: 0s, 0s, 0.1s; }
+
+  /* hover tooltip for the other items: fades in below, no layout shift */
+  .pill a::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 12px);
+    left: 50%;
+    padding: 6px 10px;
+    border-radius: 999px;
+    color: var(--glass-ink);
+    background:
+      radial-gradient(120% 140% at 15% 0%, var(--glass-sheen), transparent 55%),
+      var(--glass-bg);
+    backdrop-filter: var(--glass-backdrop);
+    -webkit-backdrop-filter: var(--glass-backdrop);
+    box-shadow:
+      inset 0 1px 1px var(--glass-glow),
+      inset 0 -1px 1px var(--glass-shade),
+      0 8px 22px -10px rgb(0 0 0 / 0.35);
+    font-size: 12px;
+    white-space: nowrap;
+    opacity: 0;
+    translate: -50% -4px;
+    pointer-events: none;
+    transition: opacity 0.2s ease, translate 0.25s var(--ease);
+  }
+  .pill a:not(.is-active):hover::after,
+  .pill a:not(.is-active):focus-visible::after { opacity: 1; translate: -50% 0; }
+  @media (hover: none) { .pill a::after { display: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .indicator, .label, .mark, .pill a::after { transition: none; }
+  }
+
+  /* Phones: name + theme toggle stay at the top; the section marks become a
+     glass dock at the bottom of the screen, within thumb reach. */
+  /* ---------- phones: dock + sheet instead of the marks ---------- */
+  .mnav { display: none; }
+  @media (max-width: 759px) {
+    .nav-wrap { padding-inline: 12px 4px; }
+    .pill { display: none; }
+    .mnav {
+      display: block;
+      position: fixed;
+      left: 50%;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      pointer-events: auto;
+    }
+  }
+  .dock {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 46px;
+    padding: 0 16px 0 18px;
+    border: 0;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .dock .mark { background: var(--c, transparent); transition: background-color 0.3s; }
+  .chev { width: 12px; height: 12px; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.35s var(--ease, ease); }
+  .mnav.open .chev { transform: rotate(180deg); }
+
+  .sheet {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 10px);
+    width: min(300px, calc(100vw - 32px));
+    padding: 10px;
+    border-radius: 18px;
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.97);
+    transform-origin: 50% 100%;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sheet.glass { position: absolute; }
+  .mnav.open .sheet { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
+  .sheet-label { padding: 6px 10px 8px; font-size: 12px; color: var(--glass-ink); opacity: 0.65; }
+  .sheet ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .sheet a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+    padding: 0 10px;
+    border-radius: 10px;
+    text-decoration: none;
+    font-size: 15px;
+    color: var(--glass-ink);
+  }
+  .sheet a.is-active { background: rgb(127 127 127 / 0.14); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); }
+  .sheet .num { font-size: 12px; color: var(--glass-ink); opacity: 0.6; font-variant-numeric: tabular-nums; }
+  .sheet .mark, .dock .mark { width: 11px; height: 11px; border: 1px solid var(--sq-stroke); flex: none; }
+  .sheet .mark { background: var(--c); }
+  @media (prefers-reduced-motion: reduce) { .sheet, .chev { transition: none; } }
+</style>

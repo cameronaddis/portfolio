@@ -1,0 +1,181 @@
+---
+import Base from "../layouts/Base.astro";
+import CompanySection from "../components/CompanySection.astro";
+import Bar from "../components/Bar.astro";
+import { companies } from "../data/companies";
+import { about, photography } from "../data/sections";
+import { Image } from "astro:assets";
+import StatusCard from "../components/StatusCard.astro";
+import { homeGrid } from "../data/photos";
+import portrait from "../assets/about-surf.jpg";
+import MediaItem from "../components/MediaItem.astro";
+
+const current = companies[0]; // the first company in data/companies.ts is the current job
+const intro = "Cam is an NYC-based multidisciplinary designer adept in brand, web, and motion design.";
+
+// Photography grid layout lives in data/photos.ts (homeGrid).
+---
+
+<Base>
+  <!-- intro stays pinned; the work slides up over it and the words blur away as it passes -->
+  <section class="hero wrap">
+    <div class="intro">
+      <h1 aria-label={intro}>
+        {intro.split(" ").map((w) => <span class="w" data-sweep aria-hidden="true">{w} </span>)}
+      </h1>
+      <!-- live "now" card: current role from data/companies.ts, New York clock + skyline -->
+      <StatusCard role={current.role} company={current.name} />
+    </div>
+  </section>
+
+  <div id="work">
+    {companies.map((c, i) => <CompanySection company={c} index={i} />)}
+  </div>
+
+  <section class="about wrap" id="about" data-nav="about">
+    <Bar title="About" color={about.color} />
+    <div class="about-grid">
+      <div class="about-copy">
+        <h2>Hey, I'm Cam.</h2>
+        <p>I'm a multidisciplinary designer in New York working across brand, web, and motion. Right now I'm a Marketing Designer at Regal AI, leading brand and marketing design.</p>
+        <p>My background is in design and marketing, which means I care as much about why a design works as about how it looks. When I'm not designing, I'm usually surfing, playing basketball, or behind a camera.</p>
+      </div>
+      <!-- same glass caption as the work images: on hover, always shown on touch screens -->
+      <div class="media caps-hover about-media">
+        <MediaItem
+          m={{
+            kind: "image",
+            src: portrait,
+            alt: "Cam walking up the beach in a wetsuit, carrying a surfboard, with waves breaking behind him",
+            caption: "Ocean Beach, SF",
+          }}
+          loading="lazy"
+          sizes="(max-width: 899px) 100vw, 55vw"
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="photo wrap" id="photography" data-nav="photography">
+    <Bar title="Photography" right="View all →" rightHref="/photography" color={photography.color} />
+    <div class="photo-body caps-hover">
+      {homeGrid.flat().map(({ photo, span }) => (
+        <figure class={`shot cap-host ${span === 2 ? "wide" : "tall"}`}>
+          <Image
+            src={photo.src}
+            alt={photo.alt}
+            widths={[800, 1200, 1600, 2400, 3000]}
+            quality={86}
+            sizes={span === 2
+              ? "(max-width: 759px) 100vw, 48vw"
+              /* narrow tiles crop a landscape photo to the row height, so the photo is drawn
+                 about as wide as a wide tile: ask for that size, not the tile's own width */
+              : "48vw"}
+            style={`object-position:${photo.focus ?? "50% 50%"}`}
+          />
+          {photo.caption && <figcaption class="glass cap">{photo.caption}</figcaption>}
+        </figure>
+      ))}
+    </div>
+  </section>
+</Base>
+
+<script>
+  // As the first company slides up over the intro, each word blurs and fades
+  // just before the edge reaches it, so the blur sweeps upward through the text.
+  const words = [...document.querySelectorAll<HTMLElement>("[data-sweep]")];
+  const edgeEl = document.querySelector<HTMLElement>("#work");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const RANGE = 320; // px: how far ahead of the edge a word starts to go
+  const CLEAR = 48; // px: a word is completely gone this far before the edge reaches its bottom
+
+  let bottoms: number[] = [];
+  const measure = () => {
+    // the hero is pinned, so word positions are fixed relative to the viewport
+    words.forEach((w) => (w.style.filter = w.style.opacity = ""));
+    bottoms = words.map((w) => w.getBoundingClientRect().bottom);
+    sweep();
+  };
+
+  function sweep() {
+    if (!edgeEl) return;
+    const edge = edgeEl.getBoundingClientRect().top; // the first section's line
+    const ease = Math.min(1, scrollY / 120); // nothing blurred until you start scrolling
+    words.forEach((w, i) => {
+      const raw = (bottoms[i] + CLEAR - (edge - RANGE)) / RANGE;
+      const t = ease * Math.min(1, Math.max(0, raw));
+      const e = t * t * (3 - 2 * t); // smoothstep
+      w.style.opacity = String(1 - e);
+      w.style.filter = reduce || t === 0 ? "" : `blur(${(e * 6).toFixed(1)}px)`;
+    });
+  }
+
+  let raf = 0;
+  addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sweep); }, { passive: true });
+  addEventListener("resize", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(measure); });
+  document.fonts?.ready.then(measure);
+  measure();
+</script>
+
+<style>
+  /* One margin-width short of the screen, so the first section's line peeks in
+     at the bottom and makes a perfect square with the margin line in each corner. */
+  .hero {
+    position: sticky;
+    top: 0;
+    height: calc(100vh - var(--m));
+    height: calc(100svh - var(--m));
+    display: flex;
+    flex-direction: column;
+    justify-content: center; /* intro sits in the middle of the first screen */
+    padding-top: calc(var(--nav-top) + var(--nav-h));
+    padding-bottom: 24px;
+  }
+  .intro { display: grid; gap: 28px; justify-items: center; text-align: center; }
+  .hero > * { padding-inline: 16px; }
+  /* three balanced lines on desktop */
+  h1 {
+    font-size: clamp(30px, 3.6vw, 54px);
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    font-weight: 400;
+    max-width: 31ch;
+    margin-inline: auto;
+    text-wrap: balance;
+  }
+  [data-sweep] { display: inline-block; white-space: pre; will-change: filter, opacity; }
+
+  h2 { font-size: clamp(40px, 4.4vw, 72px); line-height: 1; font-weight: 500; letter-spacing: -0.03em; }
+
+  /* same columns as the company sections: text left, image right at the same width */
+  .about-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 64px;
+    padding: 40px 16px 96px;
+  }
+  .about-copy { display: grid; gap: 16px; align-content: start; max-width: 600px; }
+  .about-copy h2 { margin-bottom: 8px; }
+  .about-copy p { font-size: 18px; line-height: 1.45; }
+
+  /* 4 equal columns: wides span 2 and set the row height (16:9); talls fill the rest */
+  .photo-body { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 40px 16px 96px; }
+  .shot { margin: 0; min-width: 0; overflow: hidden; background: var(--panel); border-radius: var(--radius); }
+  .shot.wide { grid-column: span 2; aspect-ratio: 16 / 9; }
+  .shot.tall { grid-column: span 1; }
+  /* phones: just the three wide photos, stacked full width */
+  @media (max-width: 759px) {
+    .photo-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .shot.wide { grid-column: auto; }
+    .shot.tall { display: none; }
+  }
+  .shot img { width: 100%; height: 100%; object-fit: cover; }
+  /* full image-column width; the photo is pre-cropped wide (about 1.8:1) so About stays short */
+  .about-media :global(.item) { display: block; width: 100%; height: auto; border-radius: var(--radius); }
+
+  @media (max-width: 899px) {
+    .hero > * { padding-inline: 12px; }
+    .about-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-inline: 12px; }
+    .photo-body { padding-inline: 12px; gap: 8px; }
+  }
+</style>

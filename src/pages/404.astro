@@ -1,0 +1,83 @@
+---
+// Shown for any address that doesn't exist (Netlify serves 404.html automatically).
+// Lists every real section as an outlined square; hovering one fills it with
+// that section's colour, the same way the squares fill as you scroll the homepage.
+import Base from "../layouts/Base.astro";
+import Bar from "../components/Bar.astro";
+import { navItems } from "../data/sections";
+---
+
+<Base title="Page not found · Cameron Addis" description="This page doesn't exist. Here's where everything is.">
+  <section class="wrap lost">
+    <div class="top">
+      <p class="code">404</p>
+      <h1>This page took a wrong turn.</h1>
+      <p class="sub">It isn't one of these. Pick a square to get back on track.</p>
+    </div>
+    <Bar title="Everything that does exist" />
+    <ul class="squares">
+      {navItems.map((n, i) => (
+        <li>
+          <a href={`/#${n.id}`} style={`--c:${n.color}`}>
+            <span class="sq" aria-hidden="true"></span>
+            <span class="num">{String(i + 1).padStart(2, "0")}</span>
+            <span class="name">{n.label}</span>
+          </a>
+        </li>
+      ))}
+      <li class="missing" aria-hidden="true">
+        <span class="sq"></span>
+        <span class="num">??</span>
+        <span class="name">The page you wanted</span>
+      </li>
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .top { display: grid; gap: 16px; padding: calc(var(--nav-top) + var(--nav-h) + 12vh) 16px 64px; }
+  .code { font-size: 14px; color: var(--muted); letter-spacing: 0.04em; }
+  h1 { font-size: clamp(34px, 4.6vw, 72px); font-weight: 400; letter-spacing: -0.025em; line-height: 1.05; max-width: 16ch; }
+  .sub { color: var(--muted); font-size: 18px; }
+
+  .squares {
+    list-style: none;
+    margin: 0;
+    padding: 40px 16px 96px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 16px;
+  }
+  @media (min-width: 1100px) { .squares { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+  .squares a,
+  .missing {
+    display: grid;
+    gap: 14px;
+    align-content: start;
+    padding: 20px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    text-decoration: none;
+    transition: border-color 0.3s, background-color 0.3s;
+  }
+  .squares a:hover { border-color: var(--ink); background: var(--surface); }
+  .sq {
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--sq-stroke);
+    background: var(--bg);
+    transition: background-color 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .squares a:hover .sq,
+  .squares a:focus-visible .sq { background: var(--c); transform: rotate(8deg); }
+  .num { font-size: 13px; color: var(--muted); }
+  .name { font-size: 18px; font-weight: 500; }
+
+  /* the "missing" tile: dashed, slightly see-through, gently wobbling */
+  .missing { border-style: dashed; opacity: 0.55; }
+  .missing .sq { border-style: dashed; animation: wobble 3s ease-in-out infinite; }
+  @keyframes wobble { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+  @media (prefers-reduced-motion: reduce) { .missing .sq { animation: none; } .sq { transition: none; } }
+
+  @media (max-width: 899px) { .top, .squares { padding-inline: 12px; } }
+</style>

@@ -1,0 +1,461 @@
+---
+// Slim glass "now" strip under the hero sentence.
+//   Left:  "Currently {role} at {company}" in normal type.
+//   Right: a dot-matrix ticker lit on the strip's own fine dot grid:
+//          NEW YORK · NYC skyline · live time + time zone.
+// Behind the glass, three purple blobs drift and breathe on their own timers.
+// Hovering adds a soft spotlight that the blobs and dots react to.
+interface Props { role: string; company: string }
+const { role, company } = Astro.props;
+
+const timeNow = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+}).format(new Date());
+---
+
+<div class="status-card" data-sweep data-status-card>
+  <span class="mesh" aria-hidden="true">
+    <span class="push" data-push><span class="blob b1"></span></span>
+    <span class="push" data-push><span class="blob b2"></span></span>
+    <span class="push" data-push><span class="blob b3"></span></span>
+    <span class="push" data-push><span class="blob b4"></span></span>
+  </span>
+  <canvas class="matrix" data-matrix aria-hidden="true"></canvas>
+  <span class="spot" aria-hidden="true"></span>
+  <span class="txt"><span class="muted">Currently</span>{role} at {company}</span>
+  <span class="sr-only">Local time in New York: <time data-nyc-time>{timeNow}</time>.</span>
+</div>
+
+<script>
+  const card = document.querySelector<HTMLElement>("[data-status-card]");
+  const canvas = card?.querySelector<HTMLCanvasElement>("[data-matrix]");
+  const srTime = card?.querySelector<HTMLTimeElement>("[data-nyc-time]");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Fine grid: 2px pitch, so the 5-dot letters are 10px tall, the same as the
+  // cap height of the 13px type on the left. 21 rows (42px): an odd count with a
+  // true middle row, so text and skyline are exactly centred.
+  const PITCH = 2; // must match --grid in the CSS
+  const ROWS = 21;
+  const TEXT_TOP = (ROWS - 5) / 2;
+
+  // ---------- tiny pixel font (5 rows tall) ----------
+  const F: Record<string, string[]> = {
+    "0": ["111", "101", "101", "101", "111"], "1": ["010", "110", "010", "010", "111"],
+    "2": ["111", "001", "111", "100", "111"], "3": ["111", "001", "111", "001", "111"],
+    "4": ["101", "101", "111", "001", "001"], "5": ["111", "100", "111", "001", "111"],
+    "6": ["111", "100", "111", "101", "111"], "7": ["111", "001", "001", "001", "001"],
+    "8": ["111", "101", "111", "101", "111"], "9": ["111", "101", "111", "001", "111"],
+    ":": ["0", "1", "0", "1", "0"], " ": ["0", "0", "0", "0", "0"],
+    A: ["010", "101", "111", "101", "101"], D: ["110", "101", "101", "101", "110"],
+    E: ["111", "100", "110", "100", "111"], K: ["101", "101", "110", "101", "101"],
+    M: ["10001", "11011", "10101", "10001", "10001"], N: ["1001", "1101", "1011", "1001", "1001"],
+    O: ["010", "101", "101", "101", "010"], P: ["110", "101", "110", "100", "100"],
+    R: ["110", "101", "110", "101", "101"], S: ["011", "100", "010", "001", "110"],
+    T: ["111", "010", "010", "010", "010"], W: ["10001", "10001", "10101", "11011", "10001"],
+    Y: ["101", "101", "010", "010", "010"],
+  };
+  const glyph = (ch: string) => F[ch] ?? F[" "];
+  const textWidth = (t: string) => [...t].reduce((w, ch) => w + glyph(ch)[0].length + 1, 0) - 1;
+
+  // ---------- skyline (column heights in dots), scaled up for the finer grid ----------
+  const BASE = [
+    3, 3, 3, 0,
+    7, 8, 9, 8, 7, //             One World Trade: tapered, antenna
+    0, 4, 4, 4, 0,
+    5, 5, 7, 7, 9, 7, 7, 5, 5, //  Empire State: setbacks + mast
+    0, 5, 5, 0,
+    6, 6, 7, 8, 7, 6, 6, //       Chrysler: stepped crown + spire
+    0, 8, 8, 0, //                432 Park: thin slab
+    4, 4, 4,
+  ];
+  const SKY = BASE.map((h) => Math.round(h * 1.45)); // up to 13 dots (26px) tall
+  const SKY_H = Math.max(...SKY);
+  const SKY_BOTTOM = TEXT_TOP + 2 + Math.floor(SKY_H / 2); // centred on the middle row
+  const TIPS = new Set(BASE.map((h, i) => (h >= 8 ? i : -1)).filter((i) => i >= 0));
+
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
+  function timeLabel(d: Date) {
+    const p = Object.fromEntries(fmt.formatToParts(d).map((x) => [x.type, x.value]));
+    // EDT in summer, EST in winter; hour padded so the ticker never changes width
+    return { text: `${p.hour.padStart(2, " ")}:${p.minute} ${p.dayPeriod.toUpperCase()} ${p.timeZoneName.toUpperCase()}`, full: fmt.format(d) };
+  }
+
+  const GAP = 6; // 12px between label, skyline and time
+  const LABEL = "NEW YORK";
+  const timeCols = textWidth("12:00 PM EDT");
+  const totalCols = textWidth(LABEL) + GAP + SKY.length + GAP + timeCols;
+  const RIGHT_PAD = 12; // 24px in from the right edge
+  card?.style.setProperty("--matrix-w", `${(totalCols + RIGHT_PAD) * PITCH}px`);
+
+  function palette() {
+    const dark = getComputedStyle(card!).getPropertyValue("--is-dark").trim() === "1";
+    return dark
+      ? { grid: "255,255,255", gridA: 0.07, rScale: 1, label: "rgba(248,246,255,0.95)", tip: "rgba(245,240,255,1)", top: "rgba(190,172,255,0.95)", fill: "rgba(160,135,255,0.6)", time: "rgba(248,246,255,0.95)", lit: "rgba(255,214,150,1)" }
+      : { grid: "90,70,190", gridA: 0.08, rScale: 1.12, label: "rgba(31,22,64,0.92)", tip: "rgba(76,44,214,1)", top: "rgba(106,76,240,1)", fill: "rgba(123,92,250,0.55)", time: "rgba(31,22,64,0.92)", lit: "rgba(232,150,40,1)" };
+  }
+
+  const windows = new Set<string>();
+  let colonOn = true;
+  const mouse = { x: -999, y: -999, a: 0, target: 0 };
+
+  function draw() {
+    if (!card || !canvas) return;
+    const dpr = Math.min(3, devicePixelRatio || 1);
+    const W = card.clientWidth, H = card.clientHeight;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    const ctx = canvas.getContext("2d")!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const c = palette();
+    const R = 64; // cursor influence radius for the background grid (px)
+    const RW = 38; // reach of the "lights on" effect in the skyline (px)
+    // stable pseudo-random per dot, so the same windows switch on each time
+    const hash = (a: number, b: number) => {
+      let h = (a * 374761393 + b * 668265263) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+    };
+    const glowAt = (px: number, py: number) => {
+      if (mouse.a < 0.01) return 0;
+      const d = Math.hypot(px - mouse.x, py - mouse.y);
+      return d > RW ? 0 : (1 - d / RW) * mouse.a;
+    };
+
+    // how close a dot is to the cursor, 0..1
+    const near = (px: number, py: number) => {
+      if (mouse.a < 0.01) return 0;
+      const d = Math.hypot(px - mouse.x, py - mouse.y);
+      if (d >= R) return 0;
+      const t = 1 - d / R; // smoothstep: zero slope at the edge, so no visible rim
+      return t * t * (3 - 2 * t) * t * mouse.a;
+    };
+    const dot = (x: number, row: number, color: string, r = 0.72) => {
+      const px = x * PITCH + PITCH / 2, py = row * PITCH + PITCH / 2;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      // light mode dots are a touch larger: dark-on-light reads thinner than light-on-dark
+      ctx.arc(px, py, r * c.rScale * (1 + 0.6 * near(px, py)), 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    // the background grid lifts a little around the cursor
+    if (mouse.a > 0.01) {
+      const c0 = Math.max(0, Math.floor((mouse.x - R) / PITCH)), c1 = Math.min(Math.ceil(W / PITCH), Math.ceil((mouse.x + R) / PITCH));
+      const r0 = Math.max(0, Math.floor((mouse.y - R) / PITCH)), r1 = Math.min(ROWS, Math.ceil((mouse.y + R) / PITCH));
+      for (let r = r0; r < r1; r++) for (let x = c0; x < c1; x++) {
+        const k = near(x * PITCH + 1, r * PITCH + 1);
+        // only the extra light: the CSS grid underneath already draws the base dots
+        if (k > 0.002) dot(x, r, `rgba(${c.grid},${(0.32 * k).toFixed(4)})`, 0.5);
+      }
+    }
+
+    let col = Math.floor(W / PITCH) - RIGHT_PAD - totalCols;
+    if (col < 0) return;
+    const text = (t: string, start: number, color: string) => {
+      let x = start;
+      for (const ch of t) {
+        const g = glyph(ch);
+        if (!(ch === ":" && !colonOn)) g.forEach((line, r) => [...line].forEach((bit, i) => bit === "1" && dot(x + i, TEXT_TOP + r, color)));
+        x += g[0].length + 1;
+      }
+    };
+
+    text(LABEL, col, c.label);
+    col += textWidth(LABEL) + GAP;
+
+    SKY.forEach((h, i) => {
+      for (let k = 0; k < h; k++) {
+        const row = SKY_BOTTOM - k;
+        const top = k === h - 1;
+        // near the cursor, more and more windows switch on
+        const px = (col + i) * PITCH + PITCH / 2, py = row * PITCH + PITCH / 2;
+        const g = glowAt(px, py);
+        const hoverLit = !top && g > 0 && hash(i, row) < g * 0.7;
+        const lit = windows.has(`${i},${row}`) || hoverLit;
+        const color = lit ? c.lit : top ? (TIPS.has(i) ? c.tip : c.top) : c.fill;
+        dot(col + i, row, color, top || lit ? 0.82 + (hoverLit ? 0.18 * g : 0) : 0.68);
+      }
+    });
+    col += SKY.length + GAP;
+
+    const { text: t, full } = timeLabel(new Date());
+    text(t, col + (timeCols - textWidth(t)), c.time);
+    if (srTime && srTime.textContent !== full) srTime.textContent = full;
+  }
+
+  // a window light flickers on/off now and then; the colon blinks each second
+  function step() {
+    if (!reduce) {
+      colonOn = !colonOn;
+      const cand: string[] = [];
+      SKY.forEach((h, i) => { for (let k = 1; k < h - 1; k++) cand.push(`${i},${SKY_BOTTOM - k}`); });
+      for (let n = 0; n < 2; n++) if (Math.random() < 0.6) windows.add(cand[(Math.random() * cand.length) | 0]);
+      while (windows.size > 5) { const first = windows.values().next().value; if (first) windows.delete(first); else break; }
+    }
+    draw();
+  }
+
+  // ---------- cursor: spotlight, windows light up, blobs get pushed away ----------
+  const pushers = [...(card?.querySelectorAll<HTMLElement>("[data-push]") ?? [])];
+  function pushBlobs(active: boolean) {
+    if (!card) return;
+    const cr = card.getBoundingClientRect();
+    for (const p of pushers) {
+      if (!active) { p.style.transform = ""; p.dataset.x = p.dataset.y = "0"; continue; }
+      // measure where the blob would be without the current push, so pushes don't compound
+      const blob = p.firstElementChild!.getBoundingClientRect();
+      const bx = blob.left + blob.width / 2 - cr.left - +(p.dataset.x ?? 0);
+      const by = blob.top + blob.height / 2 - cr.top - +(p.dataset.y ?? 0);
+      const dx = bx - mouse.x, dy = by - mouse.y;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      const force = Math.max(0, 1 - d / 260) * 70; // closer = pushed harder, up to 70px
+      const px = (dx / d) * force, py = (dy / d) * force * 0.4;
+      p.dataset.x = String(px); p.dataset.y = String(py);
+      p.style.transform = `translate(${px}px, ${py}px) scale(${1 - force / 400})`;
+    }
+  }
+  let raf = 0;
+  const spot = { x: 0, y: 0, init: false };
+  function animateMouse() {
+    mouse.a += (mouse.target - mouse.a) * 0.15;
+    if (!spot.init) { spot.x = mouse.x; spot.y = mouse.y; spot.init = true; }
+    spot.x += (mouse.x - spot.x) * 0.18;
+    spot.y += (mouse.y - spot.y) * 0.18;
+    card!.style.setProperty("--mx", `${spot.x}px`);
+    card!.style.setProperty("--my", `${spot.y}px`);
+    draw();
+    const moving = Math.abs(mouse.x - spot.x) + Math.abs(mouse.y - spot.y) > 0.3;
+    if (moving || Math.abs(mouse.target - mouse.a) > 0.01) raf = requestAnimationFrame(animateMouse);
+  }
+  if (card && !reduce) {
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      mouse.x = e.clientX - r.left;
+      mouse.y = e.clientY - r.top;
+      if (!card.classList.contains("is-hover")) spot.init = false; // start the glow where you enter
+      mouse.target = 1;
+      pushBlobs(true);
+      card.classList.add("is-hover");
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(animateMouse);
+    });
+    card.addEventListener("pointerleave", () => {
+      mouse.target = 0;
+      card.classList.remove("is-hover");
+      pushBlobs(false);
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(animateMouse);
+    });
+  }
+
+  const every = reduce ? 30000 : 1000;
+  let timer = 0;
+  draw();
+  addEventListener("resize", draw);
+  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  if (card) new IntersectionObserver(([e]) => {
+    clearInterval(timer);
+    if (e.isIntersecting) { draw(); timer = window.setInterval(step, every); }
+  }).observe(card);
+  document.fonts?.ready.then(draw);
+</script>
+
+<style>
+  .status-card {
+    /* light theme */
+    --is-dark: 0;
+    --card-ink: #1c1730; /* Regal-tinted near-black */
+    --card-muted: #4f4a66; /* >= 5:1 even over the brightest lavender blob */
+    --glass: rgb(253 252 255 / 0.74);
+    --edge: rgb(255 255 255 / 1);
+    --rim: rgb(123 92 250 / 0.16);
+    --inner: rgb(123 92 250 / 0.1);
+    --shadow: rgb(90 60 200 / 0.28);
+    /* shades around Regal purple (#7B5CFA / #CDBEFF) */
+    --blob-1: rgb(123 92 250 / 0.26);  /* Regal violet */
+    --blob-2: rgb(205 190 255 / 0.55); /* Regal lavender */
+    --blob-3: rgb(150 120 255 / 0.28); /* periwinkle violet */
+    --blob-4: rgb(176 140 255 / 0.28); /* lilac */
+    --spot: rgb(255 255 255 / 0.45);
+    --dot: rgb(90 70 190 / 0.08);
+    --grid: 2px; /* PITCH in the script */
+    --matrix-w: 320px; /* set exactly by the script */
+    --mx: 50%;
+    --my: 50%;
+
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: inline-flex;
+    justify-self: center;
+    max-width: 100%;
+    align-items: center;
+    white-space: nowrap;
+    height: 42px; /* 21 dot rows */
+    padding: 0 calc(var(--matrix-w) + 56px) 0 24px; /* 24px edges, 56px between text and ticker */
+    border-radius: 14px;
+    font-size: 13px;
+    color: var(--card-ink);
+    /* frosted glass over the moving mesh, with the fine dot grid on top */
+    background-color: var(--glass);
+    background-image: radial-gradient(circle, var(--dot) 0.5px, transparent 0.75px);
+    background-size: var(--grid) var(--grid);
+    backdrop-filter: blur(18px) saturate(1.5);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    box-shadow:
+      inset 0 1px 0 var(--edge),
+      inset 0 0 0 1px var(--rim),
+      inset 0 -10px 18px -10px var(--inner),
+      inset 0 6px 14px -8px rgb(255 255 255 / 0.25),
+      0 10px 28px -16px var(--shadow),
+      0 1px 2px rgb(0 0 0 / 0.04);
+    transition: box-shadow 0.4s ease;
+  }
+  .status-card.is-hover {
+    box-shadow:
+      inset 0 1px 0 var(--edge),
+      inset 0 0 0 1px var(--rim),
+      inset 0 -10px 18px -10px var(--inner),
+      inset 0 6px 14px -8px rgb(255 255 255 / 0.3),
+      0 14px 34px -16px var(--shadow),
+      0 1px 2px rgb(0 0 0 / 0.05);
+  }
+
+  :global(:root[data-theme="dark"]) .status-card {
+    --is-dark: 1;
+    --card-ink: #f1eff6;
+    --card-muted: #c4c0d0; /* >= 4.8:1 even over the brightest violet blob */
+    --glass: rgb(26 22 36 / 0.55);
+    --edge: rgb(255 255 255 / 0.16);
+    --rim: rgb(255 255 255 / 0.07);
+    --inner: rgb(0 0 0 / 0.45);
+    --shadow: rgb(20 10 50 / 0.7);
+    --blob-1: rgb(123 92 250 / 0.34);
+    --blob-2: rgb(180 160 255 / 0.2);
+    --blob-3: rgb(90 60 220 / 0.32);
+    --blob-4: rgb(150 110 255 / 0.26);
+    --spot: rgb(210 195 255 / 0.07);
+    --dot: rgb(255 255 255 / 0.07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) .status-card {
+      --is-dark: 1;
+      --card-ink: #f1eff6;
+      --card-muted: #c4c0d0; /* >= 4.8:1 even over the brightest violet blob */
+      --glass: rgb(26 22 36 / 0.55);
+      --edge: rgb(255 255 255 / 0.16);
+      --rim: rgb(255 255 255 / 0.07);
+      --inner: rgb(0 0 0 / 0.45);
+      --shadow: rgb(20 10 50 / 0.7);
+      --blob-1: rgb(123 92 250 / 0.34);
+      --blob-2: rgb(180 160 255 / 0.2);
+      --blob-3: rgb(90 60 220 / 0.32);
+      --blob-4: rgb(150 110 255 / 0.26);
+      --spot: rgb(210 195 255 / 0.07);
+      --dot: rgb(255 255 255 / 0.07);
+    }
+  }
+
+  /* ---------- the moving mesh: blobs that hug the left and right edges ----------
+     Each blob drifts on its own timer; its wrapper (.push) is what the cursor shoves. */
+  .mesh {
+    position: absolute;
+    inset: 0;
+    z-index: -3;
+    filter: blur(12px);
+  }
+  .push {
+    position: absolute;
+    inset: 0;
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .blob { position: absolute; border-radius: 50%; }
+  /* left edge */
+  .b1 { width: 150px; height: 120px; left: -70px; top: -40px; background: radial-gradient(closest-side, var(--blob-1), transparent); animation: edgeL1 9s ease-in-out infinite alternate, hue 18s ease-in-out infinite alternate; }
+  .b2 { width: 120px; height: 110px; left: -40px; top: 0; background: radial-gradient(closest-side, var(--blob-2), transparent); animation: edgeL2 12s ease-in-out infinite alternate, hue 23s ease-in-out infinite alternate-reverse; }
+  /* right edge */
+  .b3 { width: 160px; height: 130px; right: -80px; top: -50px; background: radial-gradient(closest-side, var(--blob-3), transparent); animation: edgeR1 10s ease-in-out infinite alternate, hue 21s ease-in-out infinite alternate; }
+  .b4 { width: 130px; height: 110px; right: -50px; top: 0; background: radial-gradient(closest-side, var(--blob-4), transparent); animation: edgeR2 14s ease-in-out infinite alternate, hue 27s ease-in-out infinite alternate-reverse; }
+  /* each blob wanders along its edge: in and out, up and down */
+  @keyframes edgeL1 {
+    0% { transform: translate(0, 0) scale(1); opacity: 0.6; }
+    33% { transform: translate(60px, 34px) scale(1.3); opacity: 1; }
+    66% { transform: translate(20px, -18px) scale(0.9); opacity: 0.8; }
+    100% { transform: translate(80px, 10px) scale(1.15); opacity: 0.7; }
+  }
+  @keyframes edgeL2 {
+    0% { transform: translate(0, 14px) scale(1.1); opacity: 0.9; }
+    33% { transform: translate(-20px, -30px) scale(0.85); opacity: 0.5; }
+    66% { transform: translate(70px, 6px) scale(1.25); opacity: 1; }
+    100% { transform: translate(30px, -12px) scale(1); opacity: 0.75; }
+  }
+  @keyframes edgeR1 {
+    0% { transform: translate(0, 0) scale(0.95); opacity: 0.7; }
+    33% { transform: translate(-70px, 32px) scale(1.25); opacity: 1; }
+    66% { transform: translate(-20px, -10px) scale(1); opacity: 0.6; }
+    100% { transform: translate(-90px, 14px) scale(1.1); opacity: 0.85; }
+  }
+  @keyframes edgeR2 {
+    0% { transform: translate(0, -8px) scale(1); opacity: 1; }
+    33% { transform: translate(24px, 26px) scale(1.3); opacity: 0.55; }
+    66% { transform: translate(-60px, -14px) scale(0.9); opacity: 0.9; }
+    100% { transform: translate(-30px, 18px) scale(1.15); opacity: 0.7; }
+  }
+  /* colours sway a little around Regal purple */
+  @keyframes hue { from { filter: hue-rotate(-12deg); } to { filter: hue-rotate(12deg); } }
+
+  /* the ticker canvas covers the strip so its dots land exactly on the background grid */
+  .matrix { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+  /* glassy sheen across the top, and a soft spotlight that follows the cursor */
+  .status-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0) 55%);
+    pointer-events: none;
+  }
+  .spot {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    /* eased (smoothstep-like) falloff so there's no visible ring at the edge */
+    background: radial-gradient(
+      110px circle at var(--mx) var(--my),
+      var(--spot) 0%,
+      color-mix(in srgb, var(--spot) 82%, transparent) 18%,
+      color-mix(in srgb, var(--spot) 55%, transparent) 36%,
+      color-mix(in srgb, var(--spot) 28%, transparent) 54%,
+      color-mix(in srgb, var(--spot) 10%, transparent) 72%,
+      color-mix(in srgb, var(--spot) 2%, transparent) 88%,
+      transparent 100%
+    );
+    opacity: 0;
+    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .status-card.is-hover .spot { opacity: 1; }
+
+  .txt { position: relative; }
+  .muted { color: var(--card-muted); margin-right: 0.6em; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blob { animation: none; }
+    .push { transition: none; }
+  }
+  @media (max-width: 759px) {
+    .status-card { padding-right: 24px; }
+    .matrix { display: none; }
+    .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  }
+</style>

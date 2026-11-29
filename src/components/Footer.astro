@@ -1,0 +1,110 @@
+---
+import Bar from "./Bar.astro";
+---
+
+<footer class="foot wrap">
+  <Bar title="Contact" />
+  <div class="contact">
+    <div class="cell">
+      <p class="label">LinkedIn</p>
+      <a class="link" href="https://www.linkedin.com/in/cameronaddis/" target="_blank" rel="noopener">in/cameronaddis <span class="arrow" aria-hidden="true">↗</span></a>
+    </div>
+    <div class="cell">
+      <p class="label">Email</p>
+      <div class="row tight">
+        <a class="link" href="mailto:cameron@addis.com">cameron@addis.com</a>
+        <button class="copy" type="button" data-email="cameron@addis.com">
+          <span class="hint" aria-live="polite">Copy</span>
+          <!-- two sheets: the front one lifts off the back one on hover; swaps to a tick once copied -->
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true">
+            <g class="sheets">
+              <rect class="back" x="2.5" y="5.5" width="8" height="8" rx="1.5" />
+              <rect class="front" x="5.5" y="2.5" width="8" height="8" rx="1.5" />
+            </g>
+            <path class="tick" d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="cell">
+      <p class="label">Resume</p>
+      <div class="row">
+        <a class="link" href="/cameron-addis-resume.pdf" target="_blank" rel="noopener">View <span class="arrow" aria-hidden="true">↗</span></a>
+        <a class="link" href="/cameron-addis-resume.pdf" download="Cameron-Addis-Resume.pdf">Download <span class="arrow down" aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+  </div>
+  <!-- generative footer from /footer-grid; click to regenerate -->
+  <breathing-grid height="28vh"></breathing-grid>
+</footer>
+
+<script is:inline src="/breathing-grid.js"></script>
+<script>
+  document.querySelectorAll<HTMLButtonElement>(".copy").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const hint = btn.querySelector(".hint")!;
+      try {
+        await navigator.clipboard.writeText(btn.dataset.email!);
+        hint.textContent = "Copied";
+        btn.classList.add("done");
+      } catch {
+        location.href = `mailto:${btn.dataset.email}`;
+      }
+      setTimeout(() => { hint.textContent = "Copy"; btn.classList.remove("done"); }, 1600);
+    });
+  });
+</script>
+
+<style>
+  /* three equal-width groups: a small label over plain text links */
+  .contact {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px 48px;
+    padding: 32px 16px 64px;
+  }
+  .cell { display: grid; gap: 8px; align-content: start; }
+  @media (max-width: 759px) { .contact { grid-template-columns: minmax(0, 1fr); padding-inline: 12px; } }
+  .label { color: var(--muted); font-size: 14px; }
+  .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; }
+
+  /* underline draws in from the left on hover; arrows nudge in their direction */
+  .link {
+    justify-self: start;
+    font-size: 18px;
+    line-height: 1.3;
+    color: var(--ink);
+    text-decoration: none;
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0% 1px no-repeat;
+    transition: background-size 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .link:hover, .link:focus-visible { background-size: 100% 1px; }
+  .arrow { display: inline-block; color: var(--muted); transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease; }
+  .link:hover .arrow { color: var(--ink); transform: translate(2px, -2px); }
+  .link:hover .arrow.down { transform: translateY(2px); }
+
+  .row.tight { column-gap: 12px; }
+  .copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color 0.3s ease;
+  }
+  .copy:hover, .copy:focus-visible, .copy.done { color: var(--ink); }
+  .ico { width: 14px; height: 14px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .ico .front { fill: var(--bg); transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+  .copy:hover .front, .copy:focus-visible .front { transform: translate(1.5px, -1.5px); }
+  .ico .sheets, .ico .tick { transition: opacity 0.2s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); transform-origin: center; }
+  .ico .tick { opacity: 0; transform: scale(0.6); }
+  .copy.done .sheets { opacity: 0; transform: scale(0.6); }
+  .copy.done .tick { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .link, .arrow, .ico *, .ico .sheets { transition: none; } }
+  breathing-grid { display: block; } /* sits between the two margin lines */
+</style>
