@@ -9,7 +9,7 @@
   --bg: #f4f3f3;
   --panel: #e9e7e7; /* image placeholder panels */
   --ink: #111111;
-  --muted: #6f6e6e;
+  --muted: #5e5d5d; /* 5.9:1 on --bg, matches dark mode headroom */
   --rule: rgb(0 0 0 / 0.14);
   --radius: 6px; /* slight rounding on every image, video and placeholder */
   --surface: #ffffff; /* chips, tooltip, copy button */
@@ -26,7 +26,7 @@
   --lines: linear-gradient(var(--rule), var(--rule)), linear-gradient(var(--rule), var(--rule));
   color-scheme: light;
 
-  --font: Inter, ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (max-width: 899px) { :root { --m: 16px; } }
@@ -183,3 +183,52 @@ img { display: block; max-width: 100%; }
 /* phones/tablets (or anything without hover): always visible */
 @media (hover: none), (max-width: 899px) { .caps-hover .cap { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .cap { transition: none; } }
+
+/* ---------- video lightbox (YouTube opens here, built by CompanySection's script) ---------- */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 72px 64px;
+  background: rgb(8 7 12 / 0.72);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.lightbox.open { opacity: 1; }
+.lightbox[hidden] { display: none; }
+.lightbox-frame {
+  width: min(100%, calc((100vh - 144px) * 16 / 9), 1600px);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.6);
+  transform: scale(0.97);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lightbox.open .lightbox-frame { transform: none; }
+.lightbox-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.lightbox-close.glass {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  color: #fff;
+  background: rgb(255 255 255 / 0.14);
+}
+.lightbox-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.lightbox-close:hover { background: rgb(255 255 255 / 0.22); }
+html.lightbox-lock { overflow: hidden; }
+@media (max-width: 759px) { .lightbox { padding: 64px 12px; } .lightbox-close.glass { top: 12px; right: 12px; } }
+@media (prefers-reduced-motion: reduce) { .lightbox, .lightbox-frame { transition: none; } }

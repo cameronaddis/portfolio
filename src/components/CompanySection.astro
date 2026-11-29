@@ -66,19 +66,56 @@ const captionStyle = "hover";
     loops.forEach((v) => io.observe(v));
   }
 
-  // YouTube loads only when someone presses play (keeps the page light).
-  document.querySelectorAll<HTMLButtonElement>("[data-yt]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+  // YouTube: the thumbnail opens a lightbox, and the player only loads then (keeps the page light).
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-yt]")];
+  if (buttons.length) {
+    const box = document.createElement("div");
+    box.className = "lightbox";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.hidden = true;
+    box.innerHTML = `
+      <div class="lightbox-frame"></div>
+      <button class="lightbox-close glass" type="button" aria-label="Close video">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>`;
+    document.body.append(box);
+    const frameWrap = box.querySelector<HTMLElement>(".lightbox-frame")!;
+    const closeBtn = box.querySelector<HTMLButtonElement>(".lightbox-close")!;
+    let opener: HTMLElement | null = null;
+
+    const close = () => {
+      if (box.hidden) return;
+      box.classList.remove("open");
+      document.documentElement.classList.remove("lightbox-lock");
+      setTimeout(() => { box.hidden = true; frameWrap.innerHTML = ""; }, 250); // stops playback
+      opener?.focus();
+    };
+    const open = (btn: HTMLButtonElement) => {
+      opener = btn;
+      const title = btn.getAttribute("aria-label")?.replace("Play video: ", "") ?? "Video";
+      box.setAttribute("aria-label", title);
       const frame = document.createElement("iframe");
       frame.src = `https://www.youtube-nocookie.com/embed/${btn.dataset.yt}?autoplay=1&rel=0`;
-      frame.title = btn.getAttribute("aria-label")?.replace("Play video: ", "") ?? "Video";
+      frame.title = title;
       frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
       frame.allowFullscreen = true;
-      frame.className = "item video-frame";
-      btn.closest("figure")?.querySelector("figcaption")?.remove(); // don't cover the player controls
-      btn.replaceWith(frame);
+      frameWrap.replaceChildren(frame);
+      box.hidden = false;
+      document.documentElement.classList.add("lightbox-lock");
+      requestAnimationFrame(() => box.classList.add("open"));
+      closeBtn.focus();
+    };
+
+    buttons.forEach((btn) => btn.addEventListener("click", () => open(btn)));
+    closeBtn.addEventListener("click", close);
+    box.addEventListener("click", (e) => { if (e.target === box) close(); }); // click outside the video
+    addEventListener("keydown", (e) => {
+      if (box.hidden) return;
+      if (e.key === "Escape") close();
+      if (e.key === "Tab") { e.preventDefault(); closeBtn.focus(); } // keep focus in the dialog
     });
-  });
+  }
 </script>
 
 <style>
