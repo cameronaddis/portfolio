@@ -81,7 +81,7 @@ export const companies: Company[] = [
     color: "#FFC8A2",
     strong: "#FF7A1A",
     summary:
-      "Founding marketing designer: sales collateral in print and digital, the company website (rebuilt with a developer), and A/B-tested campaigns to help close deals.",
+      "Founding Marketing Designer: sales collateral in print and digital, the company website (rebuilt with a developer), and A/B-tested campaigns to help close deals.",
     highlights: [
       { stat: "2×", text: "lead generation after the website rebuild" },
     ],
