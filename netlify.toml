@@ -20,6 +20,22 @@
   [headers.values]
     Cache-Control = "public, max-age=604800"
 
+# basic security headers on every page and file
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Content-Security-Policy = "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# fallback if the resume edge function ever fails
+[[redirects]]
+  from = "/resume"
+  to = "/files/resume.pdf"
+  status = 302
+
 # old Webflow project pages -> the matching section
 [[redirects]]
   from = "/project/mcxqb"
