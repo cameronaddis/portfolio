@@ -19,3 +19,29 @@
   for = "/work/*"
   [headers.values]
     Cache-Control = "public, max-age=604800"
+
+# old Webflow project pages -> the matching section
+[[redirects]]
+  from = "/project/mcxqb"
+  to = "/#intuit"
+  status = 301
+
+[[redirects]]
+  from = "/project/cr3"
+  to = "/#mailchimp"
+  status = 301
+
+[[redirects]]
+  from = "/project/product-updates-lp"
+  to = "/#mailchimp"
+  status = 301
+
+[[redirects]]
+  from = "/project/healthee"
+  to = "/#healthee"
+  status = 301
+
+[[redirects]]
+  from = "/project/misc"
+  to = "/#other"
+  status = 301
