@@ -28,8 +28,7 @@ export const companies: Company[] = [
     dates: "04.2026 – Now",
     color: "#CDBEFF",
     strong: "#7B5CFA",
-    summary:
-      "Leading brand and marketing design for Regal's AI voice agents, from the website rebrand to launch campaigns like the Voice CX Benchmark and product motion for Copilot.",
+    summary: "Leading brand and marketing design.",
     highlights: [
       { stat: "47", text: "website pages updated to the new branding" },
       { stat: "45", text: "models compared in Regal's Voice CX Benchmark" },
