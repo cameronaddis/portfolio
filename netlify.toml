@@ -5,6 +5,8 @@
 [build.environment]
   # match local (Astro 7 needs Node 22.23+)
   NODE_VERSION = "24"
+  # GoatCounter account (public, it appears in the page): cameronaddis.goatcounter.com
+  PUBLIC_GOATCOUNTER_CODE = "cameronaddis"
 
 # Astro's built files have a content hash in the name, so they can be cached forever
 [[headers]]

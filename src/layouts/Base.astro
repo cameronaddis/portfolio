@@ -53,6 +53,12 @@ const goatcounter = import.meta.env.PUBLIC_GOATCOUNTER_CODE;
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
     {import.meta.env.PROD && goatcounter && (
+      // count only the real domain, not the netlify.app copy or local previews
+      <script is:inline>
+        window.goatcounter = { no_onload: !/(^|\.)cameronaddis\.com$/.test(location.hostname) };
+      </script>
+    )}
+    {import.meta.env.PROD && goatcounter && (
       <script is:inline data-goatcounter={`https://${goatcounter}.goatcounter.com/count`} async src="https://gc.zgo.at/count.js"></script>
     )}
   </head>
